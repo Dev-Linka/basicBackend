@@ -9,8 +9,8 @@ const router = express.Router()
 module.exports = router
 
 // Everyone should see this 
-router.get("/public-info", (req, res) => {
-    res.json({ message: "Hello world!" })
+router.get("/test", (req, res) => {
+    res.json({ message: "Hello from /auth" })
 })
 
 
@@ -22,6 +22,7 @@ router.get("/secret-stuff", requireAuth, (req, res) => {
   })
 })
 
+// login using email and password
 router.post("/login", async (req: any, res: any) => {
     try {
         const { email, password } = req.body;
@@ -43,6 +44,7 @@ router.post("/login", async (req: any, res: any) => {
     }
 })
 
+// basic logout
 router.post("/logout", async (req: any, res: any) => {
     const result = await signOut(res);
 
@@ -51,6 +53,8 @@ router.post("/logout", async (req: any, res: any) => {
     })
 })
 
+
+// retrive user username
 router.get("/me", requireAuth, async (req: any, res: any) => {
     try {
         const info = await retriveInfos(req);

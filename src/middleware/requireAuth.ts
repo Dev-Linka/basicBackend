@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js"
 
 const supabase = createClient(
     process.env.SUPABASE_URL ?? "",
-    process.env.SUPABASE_KEY ?? ""
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? ""
 );
 
 export const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
@@ -23,6 +23,46 @@ export const requireAuth = async (req: Request, res: Response, next: NextFunctio
     next() // If all is good then go ahead
   } catch (err) {
     return res.status(401).json({ message: "invalid token" })
+  }
+}
+
+export const refreshToken = async (req: Request, res: Response) => {
+  const refreshToken = req.cookies?.["sb-refresh-token"]
+  if (!refreshToken) {
+    return res.status(401).json({ 
+      message: "No refresh token found - please log in again" 
+    })
+  }
+  try {
+    const { data, error } = await supabase.auth.refreshSession({ 
+      refresh_token: refreshToken 
+    })
+    if (error || !data.session) {
+      return res.status(401).json({ 
+        message: "Refresh token expired - please log in again" 
+      })
+    }
+    // Set new tokens
+    res.cookie("sb-access-token", data.session.access_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 60 * 60 * 1000
+    })
+    res.cookie("sb-refresh-token", data.session.refresh_token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    })
+    return res.json({ 
+      message: "Tokens refreshed successfully",
+      user: data.session.user 
+    })
+  } catch (error) {
+    return res.status(401).json({ 
+      message: "Something went wrong during refresh" 
+    })
   }
 }
 
@@ -63,7 +103,6 @@ export const signInWithEmail = async (email: string, password: string, res: Resp
   }
 }
 
-
 // Clear the cookies and boom - user is logged out
 export const signOut = async (res: Response) => {
     res.clearCookie("sb-access-token")
@@ -82,7 +121,7 @@ export const retriveInfos = async (req: Request) => {
         const { data, error } = await supabase
           .from('profiles')
           .select('username')
-          .eq('id', user.id)
+          .eq('user_id', user.id)
           .single()
 
         if (error) {
